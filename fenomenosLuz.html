@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Óptica Mental: Comparativa Definitiva</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+    <style>
+        body { margin: 0; background: #020202; color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        .labels {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+            pointer-events: none;
+        }
+        .label-box { padding: 20px; border: 0.1px solid rgba(255,255,255,0.05); }
+        h2 { margin: 0; font-size: 0.9rem; letter-spacing: 1px; color: #fff; border-bottom: 1px solid #333; display: inline-block; }
+        p { font-size: 0.75rem; color: #bbb; margin-top: 8px; line-height: 1.3; }
+        .key-blue { color: #55aaff; font-weight: bold; }
+        .key-red { color: #ff5555; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="labels">
+        <div class="label-box">
+            <h2>1. DISPERSIÓN (Partículas)</h2>
+            <p>Choque aleatorio. El <span class="key-blue">Azul</span> rebota hacia todas partes (incluso atrás) por su onda corta.</p>
+        </div>
+        <div class="label-box">
+            <h2>2. DISPERSIÓN (Prisma)</h2>
+            <p>Doble Refracción: El <span class="key-blue">Azul se desvía MÁS</span> al entrar y MÁS al salir del cristal.</p>
+        </div>
+        <div class="label-box">
+            <h2>3. DIFRACCIÓN (CD / Surcos)</h2>
+            <p>Interferencia: La onda se curva en el surco. El <span class="key-red">Rojo se desvía MÁS</span> que el azul.</p>
+        </div>
+        <div class="label-box">
+            <h2>4. REFRACCIÓN PURA</h2>
+            <p>Cambio de medio denso. Solo un quiebre limpio de trayectoria. Sin colores.</p>
+        </div>
+    </div>
+
+    <script>
+        let photons = [[], [], [], []];
+        let scatteringParticles = [];
+
+        function setup() {
+            createCanvas(windowWidth, windowHeight);
+            // Partículas confinadas al Q1
+            for(let i=0; i<60; i++) {
+                scatteringParticles.push({
+                    x: random(width*0.05, width*0.45),
+                    y: random(height*0.05, height*0.45)
+                });
+            }
+        }
+
+        function draw() {
+            background(5, 60); // Estela para ver movimiento
+            drawLayout();
+
+            let speed = 4.5;
+
+            // --- Q1: DISPERSIÓN POR PARTÍCULAS ---
+            if (frameCount % 4 == 0) {
+                photons[0].push({ x: 5, y: height*0.25 + random(-20,20), vx: speed, vy: 0, col: [255,255,255], hit: false });
+            }
+            updateQ1(speed);
+
+            // --- Q2: PRISMA (DOBLE REFRACCIÓN) ---
+            if (frameCount % 18 == 0) {
+                photons[1].push({ x: width*0.51, y: height*0.2, vx: speed, vy: 0, stage: 0 });
+            }
+            updateQ2(speed);
+
+            // --- Q3: DIFRACCIÓN (COLORES INTENSOS) ---
+            if (frameCount % 18 == 0) {
+                photons[2].push({ x: 5, y: height*0.75, vx: speed, vy: 0, stage: 0 });
+            }
+            updateQ3(speed);
+
+            // --- Q4: REFRACCIÓN PURA ---
+            if (frameCount % 18 == 0) {
+                photons[3].push({ x: width*0.51, y: height*0.65, vx: speed, vy: speed*0.5, hit: false });
+            }
+            updateQ4(speed);
+        }
+
+        function updateQ1(s) {
+            noStroke(); fill(120);
+            scatteringParticles.forEach(p => ellipse(p.x, p.y, 2));
+            for (let i = photons[0].length-1; i>=0; i--) {
+                let p = photons[0][i];
+                fill(p.col); ellipse(p.x, p.y, 3);
+                p.x += p.vx; p.y += p.vy;
+                scatteringParticles.forEach(sp => {
+                    if(!p.hit && dist(p.x, p.y, sp.x, sp.y) < 12) {
+                        p.hit = true;
+                        let angle = random(TWO_PI); // REBOTA EN TODAS DIRECCIONES
+                        p.vx = cos(angle)*s*0.7;
+                        p.vy = sin(angle)*s*0.7;
+                        p.col = [100, 180, 255]; // Azul Rayleigh
+                    }
+                });
+                if(p.x<0 || p.x>width/2 || p.y<0 || p.y>height/2) photons[0].splice(i,1);
+            }
+        }
+
+        function updateQ2(s) {
+            let px = width*0.72, py = height*0.25;
+            stroke(255, 40); noFill();
+            triangle(px, py-70, px-50, py+60, px+50, py+60); 
+
+            for (let i = photons[1].length - 1; i >= 0; i--) {
+                let p = photons[1][i];
+                if (p.stage === 0) { // Antes del prisma
+                    fill(255); ellipse(p.x, p.y, 4);
+                    p.x += s;
+                    if (p.x >= px - 25) p.stage = 1;
+                } else {
+                    let colors = [
+                        {c: [255,50,50], bend1: 0.1, bend2: 0.3},  // Rojo (menos)
+                        {c: [80,255,80], bend1: 0.2, bend2: 0.6},  // Verde
+                        {c: [100,150,255], bend1: 0.3, bend2: 0.9} // Azul (más)
+                    ];
+                    colors.forEach(col => {
+                        fill(col.c);
+                        let t1, t2;
+                        if (p.x < px + 20) { // DENTRO DEL PRISMA
+                            t1 = p.x - (px - 25);
+                            ellipse(p.x, p.y + t1 * col.bend1, 3);
+                        } else { // FUERA DEL PRISMA (MÁS DESVIACIÓN)
+                            t1 = (px + 20) - (px - 25);
+                            t2 = p.x - (px + 20);
+                            ellipse(p.x, p.y + (t1 * col.bend1) + (t2 * col.bend2), 3);
+                        }
+                    });
+                    p.x += s*0.8;
+                }
+                if(p.x > width || p.y > height/2) photons[1].splice(i,1);
+            }
+        }
+
+        function updateQ3(s) {
+            let cx = width*0.18, cy = height*0.75;
+            stroke(180); strokeWeight(2);
+            line(cx + 100, cy-70, cx + 100, cy+70); // CD Superficie
+            for(let j=-65; j<=65; j+=4) line(cx+100, cy+j, cx+108, cy+j); // Surcos
+
+            for (let i = photons[2].length-1; i>=0; i--) {
+                let p = photons[2][i];
+                if (p.stage === 0) {
+                    fill(255); ellipse(p.x, p.y, 4);
+                    p.x += s;
+                    if(p.x >= cx + 100) p.stage = 1;
+                } else {
+                    // Orden 0 (Blanco)
+                    fill(200, 150); ellipse(p.x, cy, 2.5);
+                    // DIFRACCIÓN: Colores vibrantes y ángulo correcto
+                    let diff = [
+                        {c: [255,50,50], bend: 1.1}, // ROJO: MÁS DESVIADO
+                        {c: [50,255,50], bend: 0.6}, 
+                        {c: [80,120,255], bend: 0.25} // AZUL: MENOS DESVIADO
+                    ];
+                    diff.forEach(d => {
+                        fill(d.c);
+                        let t = p.x - (cx+100);
+                        ellipse(p.x, cy + t*d.bend, 4);
+                        ellipse(p.x, cy - t*d.bend, 4);
+                    });
+                    p.x += s;
+                }
+                if(p.x > width/2 || p.y < height/2 || p.y > height) photons[2].splice(i,1);
+            }
+        }
+
+        function updateQ4(s) {
+            let rx = width*0.75;
+            fill(0, 100, 255, 30); noStroke();
+            rect(rx, height/2, width/4, height/2); // Agua
+            stroke(0, 150, 255); line(rx, height/2, rx, height); 
+
+            for (let i = photons[3].length-1; i>=0; i--) {
+                let p = photons[3][i];
+                fill(255); noStroke();
+                ellipse(p.x, p.y, 4);
+                p.x += p.vx; p.y += p.vy;
+                if(!p.hit && p.x >= rx) {
+                    p.vx *= 0.7; p.vy *= 1.4; // Quiebre único
+                    p.hit = true;
+                }
+                if(p.x > width || p.y > height || p.x < width/2) photons[3].splice(i,1);
+            }
+        }
+
+        function drawLayout() {
+            stroke(255, 25); strokeWeight(1);
+            line(width/2, 0, width/2, height);
+            line(0, height/2, width, height/2);
+        }
+
+        function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+    </script>
+</body>
+</html>
